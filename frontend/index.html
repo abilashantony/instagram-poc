@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ranch — Instagram Automation PoC</title>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --border: #e8e5df;
+    --text: #1a1a18;
+    --muted: #6b6b66;
+    --hint: #a8a8a2;
+    --accent: #1a6ef5;
+    --accent-bg: #eff4ff;
+    --danger: #d84040;
+    --success: #1a7a45;
+    --success-bg: #edf7f1;
+    --warn: #b86b00;
+    --warn-bg: #fdf3e3;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; height: 56px; gap: 24px; position: sticky; top: 0; z-index: 10; }
+  header .logo { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+  header .logo span { color: var(--accent); }
+  nav { display: flex; gap: 2px; }
+  nav button { background: none; border: none; padding: 6px 14px; font-size: 13px; color: var(--muted); cursor: pointer; border-radius: var(--radius-sm); font-family: inherit; transition: all 0.12s; }
+  nav button:hover { background: var(--bg); color: var(--text); }
+  nav button.active { background: var(--bg); color: var(--text); font-weight: 500; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; margin-left: auto; }
+  .status-label { font-size: 12px; color: var(--muted); }
+  main { max-width: 960px; margin: 0 auto; padding: 28px 24px; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Metric cards */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+  .metric-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--hint); margin-bottom: 8px; }
+  .metric-value { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .metric-sub { font-size: 11px; color: var(--hint); margin-top: 4px; }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 16px; overflow: hidden; }
+  .card-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .card-body { padding: 0; }
+
+  /* Post rows */
+  .post-row { display: flex; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); align-items: flex-start; cursor: pointer; transition: background 0.1s; }
+  .post-row:last-child { border-bottom: none; }
+  .post-row:hover { background: var(--bg); }
+  .post-row.selected { background: var(--accent-bg); }
+  .post-thumb { width: 52px; height: 52px; border-radius: 8px; background: var(--bg); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; border: 1px solid var(--border); overflow: hidden; }
+  .post-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .post-meta { flex: 1; min-width: 0; }
+  .post-caption { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 5px; }
+  .post-stats { font-size: 12px; color: var(--muted); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .badge { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; }
+  .badge-VIDEO { background: #eff4ff; color: #1a6ef5; }
+  .badge-IMAGE { background: #edf7f1; color: #1a7a45; }
+  .badge-CAROUSEL_ALBUM { background: #fdf3e3; color: #b86b00; }
+
+  /* Comments panel */
+  .two-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .comment-item { padding: 12px 18px; border-bottom: 1px solid var(--border); }
+  .comment-item:last-child { border-bottom: none; }
+  .comment-user { font-weight: 500; font-size: 13px; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+  .comment-text { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .comment-time { font-size: 11px; color: var(--hint); }
+  .comment-actions { display: flex; gap: 6px; margin-top: 8px; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; font-family: inherit; padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: all 0.12s; white-space: nowrap; }
+  .btn:hover { background: var(--bg); border-color: #c8c5bf; }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: #1558c7; border-color: #1558c7; }
+  .btn-sm { font-size: 11px; padding: 4px 9px; }
+  .btn-danger { color: var(--danger); border-color: #f5c5c5; }
+  .btn-danger:hover { background: #fef2f2; }
+
+  /* Input area */
+  .input-area { padding: 14px 18px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+  .input-area input, .input-area textarea { flex: 1; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px; font-family: inherit; background: var(--bg); color: var(--text); outline: none; transition: border 0.12s; resize: none; }
+  .input-area input:focus, .input-area textarea:focus { border-color: var(--accent); background: var(--surface); }
+
+  /* AI reply box */
+  .ai-box { background: var(--accent-bg); border: 1px solid #c5d8fd; border-radius: var(--radius-sm); padding: 12px 14px; margin: 10px 18px; display: none; }
+  .ai-box.visible { display: block; }
+  .ai-label { font-size: 11px; font-weight: 600; color: var(--accent); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+  .ai-text { font-size: 13px; color: var(--text); line-height: 1.55; margin-bottom: 10px; }
+  .ai-category { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .ai-actions { display: flex; gap: 6px; }
+
+  /* Discovery */
+  .search-bar { display: flex; gap: 8px; padding: 14px 18px; }
+  .search-bar input { flex: 1; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px; font-family: inherit; background: var(--bg); color: var(--text); outline: none; }
+  .search-bar input:focus { border-color: var(--accent); background: var(--surface); }
+  .warn-banner { background: var(--warn-bg); border: 1px solid #f0d9a8; border-radius: var(--radius-sm); padding: 8px 14px; font-size: 12px; color: var(--warn); margin: 0 18px 12px; }
+  .biz-profile-header { display: flex; gap: 14px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--border); }
+  .biz-avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--bg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; color: var(--muted); flex-shrink: 0; }
+  .biz-name { font-weight: 600; font-size: 15px; }
+  .biz-stats { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Mentions */
+  .mention-row { padding: 12px 18px; border-bottom: 1px solid var(--border); }
+  .mention-row:last-child { border-bottom: none; }
+  .mention-type { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 7px; border-radius: 4px; display: inline-block; margin-bottom: 6px; }
+  .mention-type.tag { background: var(--warn-bg); color: var(--warn); }
+  .mention-type.comment { background: var(--accent-bg); color: var(--accent); }
+  .mention-text { font-size: 13px; color: var(--muted); margin: 4px 0; }
+  .mention-link { font-size: 12px; color: var(--accent); text-decoration: none; }
+  .mention-link:hover { text-decoration: underline; }
+
+  /* Loading / empty / error states */
+  .state-box { padding: 40px 18px; text-align: center; color: var(--hint); font-size: 13px; }
+  .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; margin-right: 6px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .tag-mention { font-size: 11px; font-weight: 600; color: #d4537e; background: #fbeaf0; padding: 1px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Ranch <span>·</span> Instagram PoC</div>
+  <nav>
+    <button class="active" onclick="switchTab('feed', this)">My Feed</button>
+    <button onclick="switchTab('comments', this)">Comments</button>
+    <button onclick="switchTab('discovery', this)">Discovery</button>
+    <button onclick="switchTab('mentions', this)">Mentions</button>
+  </nav>
+  <div class="status-dot"></div>
+  <div class="status-label">Live</div>
+</header>
+
+<main>
+
+  <!-- ───── FEED ───── -->
+  <div id="feed" class="section active">
+    <div class="metrics" id="feed-metrics">
+      <div class="metric"><div class="metric-label">Posts</div><div class="metric-value" id="m-posts">—</div></div>
+      <div class="metric"><div class="metric-label">Total Likes</div><div class="metric-value" id="m-likes">—</div></div>
+      <div class="metric"><div class="metric-label">Total Comments</div><div class="metric-value" id="m-comments">—</div></div>
+      <div class="metric"><div class="metric-label">Avg Likes / Post</div><div class="metric-value" id="m-avg">—</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Recent posts</span>
+        <button class="btn btn-sm" onclick="loadFeed()">↺ Refresh</button>
+      </div>
+      <div class="card-body" id="feed-list">
+        <div class="state-box"><span class="spinner"></span> Loading feed…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───── COMMENTS ───── -->
+  <div id="comments" class="section">
+    <div id="comments-prompt" class="state-box" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:60px;">
+      Select a post from the <strong>My Feed</strong> tab to view and manage its comments.
+    </div>
+    <div id="comments-panel" style="display:none;">
+      <div class="card" style="margin-bottom:14px;" id="selected-post-info"></div>
+      <div class="two-panel">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title" id="comments-count-label">Comments</span>
+            <button class="btn btn-sm" onclick="loadComments(currentMediaId)">↺ Refresh</button>
+          </div>
+          <div class="card-body" id="comments-list"></div>
+          <div class="input-area">
+            <input type="text" id="new-comment-input" placeholder="Write a comment…" />
+            <button class="btn btn-primary" onclick="submitComment()">Post</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">AI Reply Assistant</span><span style="font-size:11px;color:var(--muted)">Gemini 1.5 Flash</span></div>
+          <div id="ai-panel" style="padding:40px 18px;text-align:center;color:var(--hint);font-size:13px;">
+            Click <strong>AI Reply</strong> on any comment to generate a smart reply.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───── DISCOVERY ───── -->
+  <div id="discovery" class="section">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <!-- Hashtag search -->
+      <div class="card">
+        <div class="card-head"><span class="card-title">Hashtag Search</span></div>
+        <div class="warn-banner">⚠ Meta limits hashtag search to 30 unique hashtags/week. Use sparingly.</div>
+        <div class="search-bar">
+          <input type="text" id="hashtag-input" placeholder="Enter hashtag (without #)" />
+          <button class="btn btn-primary" onclick="searchHashtag()">Search</button>
+        </div>
+        <div class="card-body" id="hashtag-results">
+          <div class="state-box">Enter a hashtag above to search.</div>
+        </div>
+      </div>
+      <!-- Business lookup -->
+      <div class="card">
+        <div class="card-head"><span class="card-title">Business Account Lookup</span></div>
+        <div class="search-bar">
+          <input type="text" id="biz-input" placeholder="Instagram username (e.g. nasa)" />
+          <button class="btn btn-primary" onclick="lookupBiz()">Lookup</button>
+        </div>
+        <div class="card-body" id="biz-results">
+          <div class="state-box">Enter a public Business/Creator username above.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───── MENTIONS ───── -->
+  <div id="mentions" class="section">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Mentions &amp; Tags</span>
+        <button class="btn btn-sm" onclick="loadMentions()">↺ Refresh</button>
+      </div>
+      <div class="card-body" id="mentions-list">
+        <div class="state-box"><span class="spinner"></span> Scanning for mentions…</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const API = '';  // same origin
+let currentMediaId = null;
+let currentPostCaption = '';
+
+// ─── Tab switching ───────────────────────────────────────────
+function switchTab(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'mentions') loadMentions();
+}
+
+// ─── Helpers ─────────────────────────────────────────────────
+function fmt(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+function mediaIcon(type) {
+  if (type === 'VIDEO') return '🎬';
+  if (type === 'CAROUSEL_ALBUM') return '🎠';
+  return '🖼';
+}
+function setHTML(id, html) { document.getElementById(id).innerHTML = html; }
+
+// ─── Feed ────────────────────────────────────────────────────
+async function loadFeed() {
+  setHTML('feed-list', '<div class="state-box"><span class="spinner"></span> Loading…</div>');
+  try {
+    const res = await fetch(`${API}/api/feed/`);
+    const posts = await res.json();
+    if (!posts.length) { setHTML('feed-list', '<div class="state-box">No posts found.</div>'); return; }
+
+    let totalLikes = 0, totalComments = 0;
+    posts.forEach(p => { totalLikes += p.like_count || 0; totalComments += p.comments_count || 0; });
+    document.getElementById('m-posts').textContent = posts.length;
+    document.getElementById('m-likes').textContent = totalLikes.toLocaleString();
+    document.getElementById('m-comments').textContent = totalComments.toLocaleString();
+    document.getElementById('m-avg').textContent = Math.round(totalLikes / posts.length).toLocaleString();
+
+    const html = posts.map(p => `
+      <div class="post-row" onclick="openComments('${p.id}', \`${(p.caption || '').replace(/`/g, "'").substring(0, 120)}\`, this)">
+        <div class="post-thumb">${mediaIcon(p.media_type)}</div>
+        <div class="post-meta">
+          <div class="post-caption">${p.caption ? p.caption.substring(0, 100) : '(no caption)'}</div>
+          <div class="post-stats">
+            <span>❤ ${(p.like_count || 0).toLocaleString()}</span>
+            <span>💬 ${(p.comments_count || 0).toLocaleString()}</span>
+            <span class="badge badge-${p.media_type}">${p.media_type === 'CAROUSEL_ALBUM' ? 'CAROUSEL' : p.media_type}</span>
+            <span>${fmt(p.timestamp)}</span>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--accent);white-space:nowrap;margin-top:2px;">View comments →</div>
+      </div>
+    `).join('');
+    setHTML('feed-list', html);
+  } catch (e) {
+    setHTML('feed-list', `<div class="state-box" style="color:var(--danger)">Error loading feed: ${e.message}</div>`);
+  }
+}
+
+function openComments(mediaId, caption, rowEl) {
+  document.querySelectorAll('.post-row').forEach(r => r.classList.remove('selected'));
+  rowEl.classList.add('selected');
+  currentMediaId = mediaId;
+  currentPostCaption = caption;
+  document.getElementById('comments-prompt').style.display = 'none';
+  document.getElementById('comments-panel').style.display = 'block';
+  document.getElementById('selected-post-info').innerHTML = `
+    <div style="padding:12px 18px;font-size:13px;color:var(--muted);">
+      <strong style="color:var(--text)">Selected post</strong> &nbsp;·&nbsp; ID: <code>${mediaId}</code>
+      <div style="margin-top:4px;color:var(--muted);">${caption || '(no caption)'}</div>
+    </div>`;
+  // Switch to comments tab
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('comments').classList.add('active');
+  document.querySelectorAll('nav button')[1].classList.add('active');
+  loadComments(mediaId);
+}
+
+// ─── Comments ────────────────────────────────────────────────
+async function loadComments(mediaId) {
+  setHTML('comments-list', '<div class="state-box"><span class="spinner"></span> Loading comments…</div>');
+  try {
+    const res = await fetch(`${API}/api/comments/${mediaId}`);
+    const comments = await res.json();
+    if (!comments.length) { setHTML('comments-list', '<div class="state-box">No comments yet.</div>'); return; }
+    document.getElementById('comments-count-label').textContent = `Comments (${comments.length})`;
+    const html = comments.map(c => `
+      <div class="comment-item">
+        <div class="comment-user">
+          @${c.username}
+          ${c.text.includes('@abhilash.techv') ? '<span class="tag-mention">@mention</span>' : ''}
+        </div>
+        <div class="comment-text">${c.text}</div>
+        <div class="comment-time">${fmt(c.timestamp)}</div>
+        <div class="comment-actions">
+          <button class="btn btn-sm" onclick="aiReply('${c.id}', \`${c.text.replace(/`/g, "'")}\`)">✦ AI Reply</button>
+          <button class="btn btn-sm" onclick="openReply('${c.id}')">Reply manually</button>
+        </div>
+        <div id="manual-reply-${c.id}" style="display:none;margin-top:8px;display:none;">
+          <div class="input-area" style="padding:0;gap:6px;margin-top:8px;">
+            <input type="text" id="reply-input-${c.id}" placeholder="Write your reply…" style="font-size:12px;" />
+            <button class="btn btn-sm btn-primary" onclick="submitReply('${c.id}')">Send</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+    setHTML('comments-list', html);
+  } catch (e) {
+    setHTML('comments-list', `<div class="state-box" style="color:var(--danger)">Error: ${e.message}</div>`);
+  }
+}
+
+function openReply(commentId) {
+  const el = document.getElementById(`manual-reply-${commentId}`);
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function submitComment() {
+  const input = document.getElementById('new-comment-input');
+  const message = input.value.trim();
+  if (!message || !currentMediaId) return;
+  input.disabled = true;
+  try {
+    const res = await fetch(`${API}/api/comments/${currentMediaId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+    });
+    const data = await res.json();
+    if (data.id) { input.value = ''; loadComments(currentMediaId); }
+    else alert('Error posting comment: ' + JSON.stringify(data));
+  } catch (e) { alert('Error: ' + e.message); }
+  finally { input.disabled = false; }
+}
+
+async function submitReply(commentId) {
+  const input = document.getElementById(`reply-input-${commentId}`);
+  const message = input.value.trim();
+  if (!message) return;
+  input.disabled = true;
+  try {
+    const res = await fetch(`${API}/api/comments/${commentId}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+    });
+    const data = await res.json();
+    if (data.id) { input.value = ''; loadComments(currentMediaId); }
+    else alert('Error posting reply: ' + JSON.stringify(data));
+  } catch (e) { alert('Error: ' + e.message); }
+  finally { input.disabled = false; }
+}
+
+// ─── AI Reply ────────────────────────────────────────────────
+let pendingCommentId = null;
+
+async function aiReply(commentId, commentText) {
+  pendingCommentId = commentId;
+  setHTML('ai-panel', '<div style="padding:30px 18px;text-align:center;color:var(--muted);"><span class="spinner"></span> Gemini is thinking…</div>');
+  try {
+    const res = await fetch(`${API}/api/comments/generate-reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ comment_text: commentText, post_caption: currentPostCaption }),
+    });
+    const data = await res.json();
+    document.getElementById('ai-panel').innerHTML = `
+      <div style="padding:14px 18px;">
+        <div style="font-size:11px;color:var(--hint);margin-bottom:6px;">Comment by the user:</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:14px;font-style:italic;">"${commentText}"</div>
+        <div style="font-size:11px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">
+          ✦ Gemini suggests &nbsp;·&nbsp; <span style="font-weight:400;color:var(--muted);text-transform:none;">category: <strong>${data.category}</strong></span>
+        </div>
+        <textarea id="ai-reply-text" rows="3" style="width:100%;border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;font-size:13px;font-family:inherit;background:var(--bg);color:var(--text);outline:none;resize:vertical;">${data.reply}</textarea>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn btn-primary" onclick="sendAiReply()">Send this reply</button>
+          <button class="btn" onclick="aiReply('${commentId}', \`${commentText.replace(/`/g, "'")}\`)">↺ Regenerate</button>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    setHTML('ai-panel', `<div class="state-box" style="color:var(--danger)">Error: ${e.message}</div>`);
+  }
+}
+
+async function sendAiReply() {
+  const text = document.getElementById('ai-reply-text').value.trim();
+  if (!text || !pendingCommentId) return;
+  try {
+    const res = await fetch(`${API}/api/comments/${pendingCommentId}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text }),
+    });
+    const data = await res.json();
+    if (data.id) {
+      setHTML('ai-panel', '<div class="state-box" style="color:var(--success)">✓ Reply sent successfully!</div>');
+      loadComments(currentMediaId);
+    } else {
+      alert('Error: ' + JSON.stringify(data));
+    }
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+// ─── Discovery: Hashtag ───────────────────────────────────────
+async function searchHashtag() {
+  const tag = document.getElementById('hashtag-input').value.replace('#', '').trim();
+  if (!tag) return;
+  setHTML('hashtag-results', '<div class="state-box"><span class="spinner"></span> Searching…</div>');
+  try {
+    const res = await fetch(`${API}/api/discover/hashtag/${encodeURIComponent(tag)}`);
+    const data = await res.json();
+    if (data.error) { setHTML('hashtag-results', `<div class="state-box" style="color:var(--danger)">${data.error}</div>`); return; }
+    if (!data.length) { setHTML('hashtag-results', '<div class="state-box">No posts found.</div>'); return; }
+    const html = data.map(p => `
+      <div class="post-row" style="cursor:default;">
+        <div class="post-thumb">${mediaIcon(p.media_type)}</div>
+        <div class="post-meta">
+          <div class="post-caption">${(p.caption || '(no caption)').substring(0, 80)}</div>
+          <div class="post-stats">
+            <span class="badge badge-${p.media_type}">${p.media_type}</span>
+            <span>${fmt(p.timestamp)}</span>
+            <a href="${p.permalink}" target="_blank" style="color:var(--accent);font-size:12px;">View post ↗</a>
+          </div>
+        </div>
+      </div>
+    `).join('');
+    setHTML('hashtag-results', html);
+  } catch (e) {
+    setHTML('hashtag-results', `<div class="state-box" style="color:var(--danger)">Error: ${e.message}</div>`);
+  }
+}
+
+// ─── Discovery: Business lookup ───────────────────────────────
+async function lookupBiz() {
+  const username = document.getElementById('biz-input').value.trim().replace('@', '');
+  if (!username) return;
+  setHTML('biz-results', '<div class="state-box"><span class="spinner"></span> Looking up…</div>');
+  try {
+    const res = await fetch(`${API}/api/discover/account/${encodeURIComponent(username)}`);
+    const data = await res.json();
+    if (data.error) { setHTML('biz-results', `<div class="state-box" style="color:var(--danger)">${data.error}</div>`); return; }
+    const posts = data.media?.data || [];
+    const profileHtml = `
+      <div class="biz-profile-header">
+        <div class="biz-avatar">${(data.username || '?')[0].toUpperCase()}</div>
+        <div>
+          <div class="biz-name">@${data.username}</div>
+          <div class="biz-stats">${(data.followers_count || 0).toLocaleString()} followers &nbsp;·&nbsp; ${data.media_count || 0} posts</div>
+        </div>
+      </div>
+    `;
+    const postsHtml = posts.map(p => `
+      <div class="post-row" style="cursor:default;">
+        <div class="post-thumb">${mediaIcon(p.media_type)}</div>
+        <div class="post-meta">
+          <div class="post-caption">${(p.caption || '(no caption)').substring(0, 80)}</div>
+          <div class="post-stats">
+            <span class="badge badge-${p.media_type}">${p.media_type}</span>
+            <span>${fmt(p.timestamp)}</span>
+            <a href="${p.permalink}" target="_blank" style="color:var(--accent);font-size:12px;">View ↗</a>
+          </div>
+        </div>
+      </div>
+    `).join('');
+    setHTML('biz-results', profileHtml + postsHtml);
+  } catch (e) {
+    setHTML('biz-results', `<div class="state-box" style="color:var(--danger)">Error: ${e.message}</div>`);
+  }
+}
+
+// ─── Mentions ────────────────────────────────────────────────
+async function loadMentions() {
+  setHTML('mentions-list', '<div class="state-box"><span class="spinner"></span> Scanning…</div>');
+  try {
+    const res = await fetch(`${API}/api/mentions/`);
+    const data = await res.json();
+    const tagged = data.tagged_posts || [];
+    const inComments = data.comment_mentions || [];
+    if (!tagged.length && !inComments.length) {
+      setHTML('mentions-list', '<div class="state-box">No mentions or tags found.</div>');
+      return;
+    }
+    const taggedHtml = tagged.map(p => `
+      <div class="mention-row">
+        <span class="mention-type tag">Photo / Video Tag</span>
+        <div class="comment-user">@${p.username}</div>
+        <div class="mention-text">${(p.caption || '(no caption)').substring(0, 100)}</div>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:4px;">
+          <span class="comment-time">${fmt(p.timestamp)}</span>
+          <a class="mention-link" href="${p.permalink}" target="_blank">View post ↗</a>
+        </div>
+      </div>
+    `).join('');
+    const commentHtml = inComments.map(m => `
+      <div class="mention-row">
+        <span class="mention-type comment">@Mention in Comment</span>
+        <div class="comment-user">@${m.username}</div>
+        <div class="mention-text">${m.text}</div>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:4px;">
+          <span class="comment-time">${fmt(m.timestamp)}</span>
+          <a class="mention-link" href="${m.post_permalink}" target="_blank">View post ↗</a>
+        </div>
+      </div>
+    `).join('');
+    setHTML('mentions-list', taggedHtml + commentHtml);
+  } catch (e) {
+    setHTML('mentions-list', `<div class="state-box" style="color:var(--danger)">Error: ${e.message}</div>`);
+  }
+}
+
+// ─── Init ─────────────────────────────────────────────────────
+loadFeed();
+</script>
+</body>
+</html>
